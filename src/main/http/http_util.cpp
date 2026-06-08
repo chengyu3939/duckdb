@@ -260,6 +260,13 @@ unique_ptr<HTTPResponse> HTTPUtil::SendRequest(BaseRequest &request, unique_ptr<
 	std::function<unique_ptr<HTTPResponse>(void)> on_request([&]() {
 		unique_ptr<HTTPResponse> response;
 
+		// The client may have been (re-)initialized by the retry callback. If that yielded a null client we must not
+		// dereference it - throw a recoverable error instead of crashing with a SIGSEGV inside this lambda.
+		if (!client) {
+			throw InvalidConfigurationException(
+			    "HTTPClient is not been setup yet (possibly due to configuration), no HTTP request can be performed");
+		}
+
 		// When logging is enabled, we collect request timings
 		if (request.params.logger) {
 			request.have_request_timing = request.params.logger->ShouldLog(HTTPLogType::NAME, HTTPLogType::LEVEL);
